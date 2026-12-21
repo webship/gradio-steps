@@ -16,7 +16,7 @@
 const { Then, When } = require('@cucumber/cucumber');
 const fs = require('fs');
 const path = require('path');
-const { isTimeout } = require('webship-js/tests/step-definitions/webship');
+const { humanize, ifShown, isTimeout } = require('webship-js/tests/step-definitions/webship');
 const h = require('./app-helpers');
 
 /** The rows of the files a block lists, by their names. */
@@ -45,7 +45,12 @@ When(/^(?:I |we )*upload "([^"]*)" to the "([^"]*)" field$/, async function (fil
   const found = h.assetFile(this, file);
   const host = await h.block(this, label, 'upload field');
   const input = host.locator(h.MARK.fileInput);
-  if (!(await input.count())) {
+  // The file input itself is hidden behind the drop area a person clicks: wait for it to be in the page.
+  const takesFiles = await input.first().waitFor({ state: 'attached', timeout: h.waitBudget(this, 'lookup') }).then(() => true, (error) => {
+    if (isTimeout(error)) return false;
+    throw h.fail(this, { message: `Could not look for the upload of "${label}".`, found: humanize(error) });
+  });
+  if (!takesFiles) {
     throw h.fail(this, {
       message: `The "${label}" field takes no upload.`,
       found: (await fileNames(host)).length ? `it lists ${h.listed(await fileNames(host))}` : 'no upload in it',
@@ -104,7 +109,7 @@ Then(/^the "([^"]*)" field should( not)? hold the file "([^"]*)"$/, async functi
 When(/^(?:I |we )*clear the "([^"]*)" field$/, async function (label) {
   const host = await h.block(this, label, 'file field');
   const clear = host.getByRole('button', { name: 'Clear', exact: true });
-  if (!(await clear.count())) {
+  if (!(await ifShown(clear, h.waitBudget(this, 'lookup')))) {
     throw h.fail(this, {
       message: `The "${label}" field shows no "Clear" button.`,
       found: `it lists ${h.listed(await fileNames(host))}`,
@@ -145,13 +150,16 @@ When(/^(?:I |we )*download the file "([^"]*)" from the "([^"]*)" field$/, async 
       hint: 'An output file shows when its event ends: run it first, for example: When I press "<button>"',
     });
   }
-  let download;
-  await h.act(this, 'download the file', name, 'Is the link covered?', async (timeout) => {
-    [download] = await Promise.all([
-      this.page.waitForEvent('download', { timeout }),
-      row.first().getByRole('link').first().click({ timeout }),
-    ]);
-  });
+  const [download] = await Promise.all([
+    this.page.waitForEvent('download', { timeout: h.waitBudget(this, 'lookup') }).catch((error) => {
+      throw h.fail(this, {
+        message: `The link of "${name}" started no download.`,
+        found: isTimeout(error) ? `no download within ${Math.round(h.waitBudget(this, 'lookup') / 1000)} seconds` : humanize(error),
+        hint: 'Is it a link to a page rather than a file? Then follow it: When I click "<link>"',
+      });
+    }),
+    h.clickLocator(this.page, row.first().getByRole('link'), `the download link of ${name}`, { world: this, hint: 'Is the link covered?' }),
+  ]);
   const filename = download.suggestedFilename();
   const filePath = path.join(h.downloadDir(), filename);
   await download.saveAs(filePath);

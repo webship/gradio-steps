@@ -90,9 +90,9 @@ function stripKeyword(s) {
   return s.replace(/^(Given|When|Then|And|But|\*)\s+/, '').trim();
 }
 
-// The names a step phrase never carries: the map library's own name, its global object, and the tile and map data
-// services most of its pages use.
-const PLATFORM_NAMES = { test: (text) => /leaflet|\bL\.map\b|openstreetmap|\bosm\b|mapbox|maptiler|\bcarto(db)?\b|stadia|thunderforest|\besri\b/i.test(text) };
+// The names a step phrase never carries: the framework's own name, its module alias in an app's code (`gr.`), and
+// the hosting service most of its apps live on.
+const PLATFORM_NAMES = { test: (text) => /gradio|\bgr\.[a-z]|hugging\s*face|\bhf\.co\b/i.test(text) };
 
 const packDefs = loadDir(PACK_DIR, '');
 const sharedDefs = SHARED_DIRS.reduce((all, dir) => all.concat(loadDir(dir, path.basename(path.dirname(path.dirname(dir))) + '/')), []);

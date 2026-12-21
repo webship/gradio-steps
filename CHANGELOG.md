@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+- Brought up to the steps standard (#5): the phrase check looks for this framework's names (it looked for a map
+  library's); "the table should show the rows" waits with webship-js's `eventually`, within the event wait; the
+  download link is clicked through `clickLocator`, and a download that never starts fails with a plain message; the
+  "is it there?" checks are bounded waits (`ifShown`), not snapshot counts. A must-fail scenario for a field that
+  takes no upload.
+
 ## 2.0.0
 
 - First release: steps for apps built with the Gradio library: opening the app, waiting until an event has finished

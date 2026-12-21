@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/gradio-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for apps built with Gradio, a pack for webship-js (Playwright and Cucumber): waiting for the app to finish an event, its queue and progress, text boxes, numbers, sliders, drop-downs, boxes and choices found by their labels, buttons, file uploads and downloads, the chat, tabs, closed sections, tables, examples and the error messages the app shows.",
   "main": "tests/step-definitions/app-helpers.js",
   "files": [

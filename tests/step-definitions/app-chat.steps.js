@@ -9,7 +9,7 @@
 // assistant's (the framework marks them "user" and "bot").
 
 const { Then, When } = require('@cucumber/cucumber');
-const { fillLocator, isTimeout, oneVisible, pollPage } = require('webship-js/tests/step-definitions/webship');
+const { fillLocator, ifShown, isTimeout, oneVisible, pollPage } = require('webship-js/tests/step-definitions/webship');
 const h = require('./app-helpers');
 
 const USER = '[data-testid="user"]';
@@ -64,7 +64,7 @@ function botCount(el) {
 When(/^(?:I |we )*send "([^"]*)" in the (?:"([^"]*)" )?chat$/, async function (message, label) {
   const { log, box } = await chat(this, label);
   const before = await log.evaluate(botCount);
-  if (!(await box.count())) {
+  if (!(await ifShown(box, h.waitBudget(this, 'lookup')))) {
     throw h.fail(this, { message: `The ${label ? `"${label}" ` : ''}chat shows no message box to type in.`, hint: 'Is it busy with an answer? When I wait for the app to finish' });
   }
   const input = await oneVisible(box);
@@ -181,7 +181,7 @@ When(/^(?:I |we )*clear the (?:"([^"]*)" )?chat$/, async function (label) {
   const { log } = await chat(this, label);
   const host = log.locator(h.BLOCK_OF);
   const clear = host.getByRole('button', { name: /^Clear/ });
-  if (!(await clear.count())) {
+  if (!(await ifShown(clear, h.waitBudget(this, 'lookup')))) {
     throw h.fail(this, { message: 'The chat shows no "Clear" button.', found: `${await log.locator(`${USER}, ${BOT}`).count()} messages`, hint: 'An empty chat shows none: there is nothing to clear.' });
   }
   await h.clickLocator(this.page, clear, `Clear of the ${label || 'chat'}`, { world: this, hint: 'Is a message box over it?' });
@@ -209,7 +209,7 @@ When(/^(?:I |we )*send the chat example "([^"]*)"$/, async function (sample) {
   const before = await log.evaluate(botCount);
   const buttons = h.root(this).getByRole('button').filter({ hasText: h.whole(sample) }).filter({ visible: true });
   const examplesShown = log.locator('button');
-  if (!(await buttons.count())) {
+  if (!(await ifShown(buttons, h.waitBudget(this, 'lookup')))) {
     throw h.fail(this, {
       message: `The chat shows no example "${sample}".`,
       found: `its examples: ${h.listed(await examplesShown.allInnerTexts().catch(() => []))}`,
