@@ -10,7 +10,7 @@ Feature: The assertions and refusals of the pack fail, with a plain message
 
   Scenario: An app that is not there
     Fails with: The app did not show on the page.
-    When I open the app at "/gradio_api/info"
+    When I open the app at "/config"
 
   Scenario: An output that runs no event shows no progress
     Fails with: Expected the "Summary" output to show the progress "Reading rows"
@@ -102,6 +102,10 @@ Feature: The assertions and refusals of the pack fail, with a plain message
     Fails with: The "Text file" field shows no "Clear" button.
     When I open the "Files" tab
     And I clear the "Text file" field
+
+  Scenario: A field that takes no upload
+    Fails with: The "Name" field takes no upload.
+    And I upload "notes.txt" to the "Name" field
 
   Scenario: A file that is not there to upload
     Fails with: The file "missing.txt" was not found.

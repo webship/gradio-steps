@@ -11,7 +11,7 @@
 // inputs with that sample (the app may ask its server for it first).
 
 const { Then, When } = require('@cucumber/cucumber');
-const { isTimeout, oneVisible } = require('webship-js/tests/step-definitions/webship');
+const { ifShown, isTimeout, oneVisible } = require('webship-js/tests/step-definitions/webship');
 const h = require('./app-helpers');
 
 /** The tab of a name, or a failure that lists the tabs shown. */
@@ -191,7 +191,7 @@ When(/^(?:I |we )*use the example "([^"]*)"(?: of "([^"]*)")?$/, async function 
   const host = await examples(this, label);
   const rows = host.locator('tr').filter({ has: h.root(this).locator('[data-testid^="dataset-cell-"]') });
   const row = rows.filter({ has: h.root(this).locator('[data-testid^="dataset-cell-"]').filter({ hasText: h.whole(sample) }) });
-  if (!(await row.count())) {
+  if (!(await ifShown(row, h.waitBudget(this, 'lookup')))) {
     const offered = await rows.evaluateAll((all) => all.map((tr) => tr.innerText.replace(/\s+/g, ' ').trim()));
     throw h.fail(this, {
       message: `No example "${sample}"${label ? ` in "${label}"` : ''}.`,

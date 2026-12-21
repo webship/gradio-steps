@@ -13,7 +13,7 @@
 // wait.
 
 const { Then, When } = require('@cucumber/cucumber');
-const { fillLocator, setChecked, oneVisible, isTimeout, pollPage } = require('webship-js/tests/step-definitions/webship');
+const { fillLocator, ifShown, setChecked, oneVisible, isTimeout, pollPage } = require('webship-js/tests/step-definitions/webship');
 const h = require('./app-helpers');
 
 /** The page-side test of a slider's value, by its label: at `want` (or not, with `negate`). */
@@ -31,7 +31,7 @@ function sliderProbe({ label, want, negate }) {
 async function slider(world, label) {
   const host = await h.block(world, label, 'slider');
   const range = host.locator('input[type="range"]');
-  if (!(await range.count())) {
+  if (!(await ifShown(range, h.waitBudget(world, 'lookup')))) {
     throw h.fail(world, { message: `"${label}" is not a slider.`, hint: 'A text or number box is filled with: When I fill in "<label>" with "<value>"' });
   }
   return { host, range, box: host.locator('input[type="number"]') };
@@ -154,7 +154,7 @@ async function choice(world, option, group) {
   const host = await h.block(world, group, 'group of choices');
   const radios = host.getByRole('radio');
   const radio = host.getByRole('radio', { name: option, exact: true });
-  if (!(await radio.count())) {
+  if (!(await ifShown(radio, h.waitBudget(world, 'lookup')))) {
     throw h.fail(world, {
       message: `The "${group}" group has no choice "${option}".`,
       found: `the choices: ${h.listed(await radios.evaluateAll((all) => all.map((r) => r.value || (r.labels && r.labels[0] ? r.labels[0].innerText : ''))))}`,

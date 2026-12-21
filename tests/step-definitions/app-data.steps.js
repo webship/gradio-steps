@@ -9,7 +9,7 @@
 // web-first, within the event wait.
 
 const { Then } = require('@cucumber/cucumber');
-const { isTimeout, oneVisible, pollPage } = require('webship-js/tests/step-definitions/webship');
+const { eventually, isTimeout, oneVisible, pollPage } = require('webship-js/tests/step-definitions/webship');
 const h = require('./app-helpers');
 
 /** The grid of a table, by its label. */
@@ -144,17 +144,12 @@ Then(/^the "([^"]*)" table should show the rows:$/, async function (label, dataT
     throw h.fail(this, { message: `The "${label}" table has no column ${h.listed(missing)}.`, found: `its columns: ${h.listed(headers)}`, hint: 'Name the columns as the table heads them.' });
   }
   const matches = (rows) => want.every((row) => rows.some((cells) => Object.entries(row).every(([name, value]) => h.clean(cells[headers.indexOf(h.clean(name))]) === h.clean(value))));
-  const first = want.map((row) => Object.values(row)[0]);
-  // Web-first: wait until a cell of each wanted row is drawn, then compare the rows.
-  for (const value of first) {
-    await table.getByRole('gridcell').filter({ hasText: h.whole(value) }).first().waitFor({ state: 'attached', timeout: h.waitBudget(this, 'job') }).catch((error) => { if (!isTimeout(error)) throw error; });
-  }
-  const rows = await table.evaluate(rowsProbe);
-  if (!matches(rows)) {
-    throw h.fail(this, {
-      message: `The "${label}" table does not show every row asked for.`,
-      found: `its rows: ${rows.slice(0, 8).map((r) => `[${r.join(' | ')}]`).join(', ') || 'none'}`,
-      hint: 'Each cell matches whole, white space collapsed, letter case counts.',
-    });
-  }
+  // Web-first: read the rows the grid has drawn until every wanted row is among them, within the event wait
+  // (an output table fills when its event ends).
+  await eventually(this, () => table.evaluate(rowsProbe), matches, {
+    timeout: h.waitBudget(this, 'job'),
+    message: `The "${label}" table does not show every row asked for.`,
+    found: (rows) => `its rows: ${(rows || []).slice(0, 8).map((r) => `[${r.join(' | ')}]`).join(', ') || 'none'}`,
+    hint: 'Each cell matches whole, white space collapsed, letter case counts. An output table fills when its event ends: did it run? When I wait for the app to finish',
+  });
 });
