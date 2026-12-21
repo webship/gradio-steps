@@ -34,7 +34,7 @@ function mountedProbe() {
 When(/^(?:I |we )*open the app(?: at "([^"]*)")?$/, async function (where) {
   const page = this.page;
   await gotoUrl(page, resolveUrl(this.launchUrl, where || '/'));
-  if (!(await pollPage(h.root(this), mountedProbe, null, h.budget(this)))) {
+  if (!(await pollPage(h.root(this), mountedProbe, null, h.waitBudget(this, 'lookup')))) {
     throw h.fail(this, {
       message: 'The app did not show on the page.',
       found: `the page reads "${h.clean(await page.locator('body').innerText().catch(() => '')).slice(0, 120)}"`,
@@ -92,7 +92,7 @@ async function trackerUntil(world, label, test, arg) {
       return negate ? !hit : hit;
     }
     return false;
-  }, { name: label, kind: test, want: arg && arg.want, negate: !!(arg && arg.negate) }, h.jobBudget(world));
+  }, { name: label, kind: test, want: arg && arg.want, negate: !!(arg && arg.negate) }, h.waitBudget(world, 'job'));
   const shown = (await h.trackers(world)).find((t) => h.clean(t.label) === h.clean(label));
   return { ok, shown: shown ? shown.text : '' };
 }
@@ -114,8 +114,8 @@ Then(/^the "([^"]*)" output should( not)? show the progress "([^"]*)"$/, async f
   if (!ok) {
     throw h.fail(this, {
       message: not
-        ? `Expected the "${label}" output to stop showing the progress "${text}" within ${Math.round(h.jobBudget(this) / 1000)} seconds.`
-        : `Expected the "${label}" output to show the progress "${text}" within ${Math.round(h.jobBudget(this) / 1000)} seconds.`,
+        ? `Expected the "${label}" output to stop showing the progress "${text}" within ${Math.round(h.waitBudget(this, 'job') / 1000)} seconds.`
+        : `Expected the "${label}" output to show the progress "${text}" within ${Math.round(h.waitBudget(this, 'job') / 1000)} seconds.`,
       found: shown ? `it shows "${shown}"` : 'no progress: its event is not running',
       hint: not
         ? 'A slow function needs a longer wait: worldParameters.gradio.jobWait (seconds).'
@@ -141,7 +141,7 @@ Then(/^the "([^"]*)" output should( not)? be waiting in the queue$/, async funct
   if (!ok) {
     throw h.fail(this, {
       message: not
-        ? `Expected the "${label}" output to leave the queue within ${Math.round(h.jobBudget(this) / 1000)} seconds.`
+        ? `Expected the "${label}" output to leave the queue within ${Math.round(h.waitBudget(this, 'job') / 1000)} seconds.`
         : `Expected the "${label}" output to wait in the queue.`,
       found: shown ? `it shows "${shown}"` : 'no status: its event is not running',
       hint: not
@@ -194,7 +194,7 @@ Then(/^the app should( not)? show the (?:(error|warning|info) )?message "([^"]*)
   let box = h.root(this).locator(h.MARK.toast).filter({ hasText: text });
   if (kind) box = box.and(h.root(this).locator(`${h.MARK.toast}.${kind}`));
   try {
-    await box.first().waitFor({ state: not ? 'detached' : 'visible', timeout: not ? h.budget(this) : h.jobBudget(this) });
+    await box.first().waitFor({ state: not ? 'detached' : 'visible', timeout: not ? h.waitBudget(this, 'lookup') : h.waitBudget(this, 'job') });
   } catch (error) {
     const shown = await toasts(this);
     throw h.fail(this, {
@@ -220,7 +220,7 @@ Then(/^the app should( not)? show the (?:(error|warning|info) )?message "([^"]*)
 When(/^(?:I |we )*close the message "([^"]*)"$/, async function (text) {
   const box = h.root(this).locator(h.MARK.toast).filter({ hasText: text });
   try {
-    await box.first().waitFor({ state: 'visible', timeout: h.budget(this) });
+    await box.first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'lookup') });
   } catch {
     const shown = await toasts(this);
     throw h.fail(this, {
@@ -229,9 +229,9 @@ When(/^(?:I |we )*close the message "([^"]*)"$/, async function (text) {
       hint: 'Check it first: Then the app should show the message "<text>"',
     });
   }
-  await h.act(this, 'close the message', text, 'Is another box over it?', (timeout) => box.first().locator(h.MARK.toastClose).click({ timeout }));
+  await h.clickLocator(this.page, box.first().locator(h.MARK.toastClose), `the close button of the message ${text}`, { world: this, hint: 'Is another box over it?' });
   try {
-    await box.first().waitFor({ state: 'detached', timeout: h.budget(this) });
+    await box.first().waitFor({ state: 'detached', timeout: h.waitBudget(this, 'lookup') });
   } catch {
     throw h.fail(this, { message: `The message "${text}" did not close.`, hint: 'Is it opened again by another event?' });
   }

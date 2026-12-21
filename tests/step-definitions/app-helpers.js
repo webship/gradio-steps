@@ -78,6 +78,38 @@ function jobBudget(world) {
   return seconds(world, 'WEBSHIP_GRADIO_JOB_WAIT', 'jobWait') || DEFAULT_JOB_WAIT;
 }
 
+/**
+ * The configured length of a wait, shaped like webship-js's `waitBudget(world,
+ * kind)` (2.0.x after 2.0.21; not on npm yet). Until a release has it, the
+ * pack keeps its own two lengths:
+ *   - 'lookup', 'step', 'page': one lookup or what a step waits to see
+ *     (budget above: WEBSHIP_GRADIO_WAIT, gradio.wait, minWaitTime.page, 10 s);
+ *   - 'job': an event of the app to finish, its time in the queue included
+ *     (jobBudget above: WEBSHIP_GRADIO_JOB_WAIT, gradio.jobWait, 30 s).
+ * An unknown kind fails with the kinds there are.
+ */
+const KINDS = { lookup: budget, step: budget, page: budget, job: jobBudget };
+function waitBudget(world, kind = 'step') {
+  const of = KINDS[kind];
+  if (!of) throw new Error(`waitBudget: no kind "${kind}"; the kinds are ${Object.keys(KINDS).join(', ')}.`);
+  return of(world);
+}
+
+/**
+ * Click a located element the way a person does, shaped like webship-js's
+ * `clickLocator(page, loc, name, options)` (2.0.x after 2.0.21; not on npm
+ * yet): a Playwright click (visible, stable, enabled, not covered) within the
+ * lookup length, and when it cannot happen, a failure that says why, with the
+ * page and the hint. No in-page click, no synthetic event.
+ */
+async function clickLocator(page, loc, name, { world, timeout, button, modifiers, hint } = {}) {
+  try {
+    await loc.first().click({ timeout: timeout || waitBudget(world, 'lookup'), button, modifiers });
+  } catch (error) {
+    throw failure(page, `Could not click "${name}".`, { found: humanize(error), hint });
+  }
+}
+
 /** Where the steps act: the frame the World switched into, else the page. */
 function root(world) {
   return world.frame || world.page;
@@ -96,7 +128,7 @@ function fail(world, { message, hint, found }) {
  */
 async function act(world, what, target, hint, run) {
   try {
-    await run(budget(world));
+    await run(waitBudget(world, 'lookup'));
   } catch (error) {
     throw fail(world, { message: `Could not ${what} "${target}".`, found: humanize(error), hint });
   }
@@ -137,7 +169,7 @@ async function block(world, label, kind) {
   const labels = root(world).locator(MARK.label).filter({ hasText: whole(label) });
   const visible = labels.filter({ visible: true });
   try {
-    await visible.first().waitFor({ state: 'visible', timeout: budget(world) });
+    await visible.first().waitFor({ state: 'visible', timeout: waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw fail(world, { message: `Could not look for the ${kind || 'part'} "${label}".`, found: humanize(error) });
     throw fail(world, {
@@ -202,7 +234,7 @@ function idleProbe(label) {
  * output), within the event budget. Returns false when the budget runs out.
  */
 async function idle(world, label) {
-  return pollPage(root(world), idleProbe, label === undefined ? null : label, jobBudget(world));
+  return pollPage(root(world), idleProbe, label === undefined ? null : label, waitBudget(world, 'job'));
 }
 
 /**
@@ -215,7 +247,7 @@ async function settle(world, label) {
   if (!(await idle(world, label))) {
     const running = (await trackers(world)).filter((t) => !t.error);
     throw fail(world, {
-      message: `The app did not finish within ${Math.round(jobBudget(world) / 1000)} seconds.`,
+      message: `The app did not finish within ${Math.round(waitBudget(world, 'job') / 1000)} seconds.`,
       found: `still running: ${running.map((t) => `"${t.label || 'an output'}" (${t.text || 'pending'})`).join(', ') || 'nothing shown'}`,
       hint: 'A slow function needs a longer wait: set worldParameters.gradio.jobWait (seconds) in cucumber.js, or WEBSHIP_GRADIO_JOB_WAIT.',
     });
@@ -263,7 +295,7 @@ function valueTestProbe({ label, want, mode, negate }) {
  * did, and the value read last (null when no such field is shown).
  */
 async function valueUntil(world, label, want, mode, negate) {
-  const ok = await pollPage(root(world), valueTestProbe, { label, want, mode, negate: !!negate }, jobBudget(world));
+  const ok = await pollPage(root(world), valueTestProbe, { label, want, mode, negate: !!negate }, waitBudget(world, 'job'));
   const value = await root(world).evaluate(valueProbe, label).catch(() => null);
   return { ok, value };
 }
@@ -293,6 +325,8 @@ module.exports = {
   BLOCK_OF,
   budget,
   jobBudget,
+  waitBudget,
+  clickLocator,
   root,
   fail,
   act,

@@ -259,6 +259,11 @@ In `worldParameters.gradio` of `cucumber.js` (seconds); the environment wins:
 Keep both under webship-js's step timeout (45 s), so the plain failure reaches the tester. A function that takes
 longer (a real model) gets its own run of steps: start it, check its progress, then wait for its output to finish.
 
+The pack's own helpers (`tests/step-definitions/app-helpers.js`, the package's `main`) include `waitBudget(world,
+kind)` and `clickLocator(page, loc, name, options)`, shaped like the webship-js helpers of the same names (2.0.x after
+2.0.21). Its kinds are `lookup`, `step` and `page` (the `wait` above) and `job` (the `jobWait` above). Once a
+webship-js release has them on npm, the pack moves to them.
+
 An app shown inside a frame (a hosted demo page) is tested by switching into the frame first with webship-js's
 `When I switch to the iframe "…"`: the pack's steps act in the frame the World is in.
 

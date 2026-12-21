@@ -73,7 +73,7 @@ When(/^(?:I |we )*set the "([^"]*)" slider to "([^"]*)"$/, async function (label
  */
 Then(/^the "([^"]*)" slider should( not)? be at "([^"]*)"$/, async function (label, not, value) {
   const { range } = await slider(this, label);
-  const ok = await pollPage(h.root(this), sliderProbe, { label, want: value, negate: !!not }, h.budget(this));
+  const ok = await pollPage(h.root(this), sliderProbe, { label, want: value, negate: !!not }, h.waitBudget(this, 'lookup'));
   if (!ok) {
     throw h.fail(this, {
       message: `Expected the "${label}" slider ${not ? 'not ' : ''}to be at "${value}".`,
@@ -87,7 +87,7 @@ Then(/^the "([^"]*)" slider should( not)? be at "([^"]*)"$/, async function (lab
 async function dropDown(world, label) {
   const box = h.root(world).getByRole('combobox', { name: label, exact: true });
   try {
-    await box.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await box.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch {
     throw h.fail(world, {
       message: `No drop-down labelled "${label}" is shown.`,
@@ -110,11 +110,11 @@ async function dropDown(world, label) {
  */
 When(/^(?:I |we )*choose "([^"]*)" from the "([^"]*)" drop-down$/, async function (option, label) {
   const box = await dropDown(this, label);
-  await h.act(this, 'open the drop-down', label, 'Is it read-only, or covered?', (timeout) => box.click({ timeout }));
+  await h.clickLocator(this.page, box, `the drop-down ${label}`, { world: this, hint: 'Is it read-only, or covered?' });
   const list = h.root(this).getByRole('listbox').filter({ visible: true });
   const choice = list.getByRole('option', { name: option, exact: true });
   try {
-    await choice.first().waitFor({ state: 'visible', timeout: h.budget(this) });
+    await choice.first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'lookup') });
   } catch {
     const offered = await list.getByRole('option').allInnerTexts().catch(() => []);
     await box.press('Escape').catch(() => undefined);
@@ -124,7 +124,7 @@ When(/^(?:I |we )*choose "([^"]*)" from the "([^"]*)" drop-down$/, async functio
       hint: 'An option matches whole, letter case counts.',
     });
   }
-  await h.act(this, 'choose the option', option, 'Is the list covered?', (timeout) => choice.first().click({ timeout }));
+  await h.clickLocator(this.page, choice, `the option ${option}`, { world: this, hint: 'Is the list covered?' });
   await h.settle(this);
 });
 
@@ -177,7 +177,7 @@ async function choice(world, option, group) {
 When(/^(?:I |we )*pick "([^"]*)" for "([^"]*)"$/, async function (option, group) {
   const radio = await choice(this, option, group);
   try {
-    await setChecked(radio, true, { timeout: h.budget(this) });
+    await setChecked(radio, true, { timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     throw h.fail(this, { message: `Could not pick "${option}" for "${group}".`, found: h.clean(error.message).slice(0, 160), hint: 'Is the group read-only?' });
   }
@@ -199,7 +199,7 @@ Then(/^"([^"]*)" should( not)? be picked for "([^"]*)"$/, async function (option
   let reached = true;
   try {
     // Web-first: the radio of that name in the state wanted.
-    await host.getByRole('radio', { name: option, exact: true, checked: !not }).first().waitFor({ state: 'attached', timeout: h.budget(this) });
+    await host.getByRole('radio', { name: option, exact: true, checked: !not }).first().waitFor({ state: 'attached', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     reached = false;
@@ -230,7 +230,7 @@ Then(/^the "([^"]*)" box should( not)? read "([^"]*)"$/, async function (label, 
   const { ok, value } = await h.valueUntil(this, label, text, 'has', !!not);
   if (!ok) {
     throw h.fail(this, {
-      message: `Expected the "${label}" box ${not ? 'not ' : ''}to read "${text}" within ${Math.round(h.jobBudget(this) / 1000)} seconds.`,
+      message: `Expected the "${label}" box ${not ? 'not ' : ''}to read "${text}" within ${Math.round(h.waitBudget(this, 'job') / 1000)} seconds.`,
       found: value === null ? 'no value: it is not a text or number box' : `it reads "${h.clean(value)}"`,
       hint: 'An output fills when its event ends; did the event fail? Then the app should show the message "<text>"',
     });

@@ -22,7 +22,7 @@ async function chat(world, label) {
   let logs = root.locator(LOG);
   if (label) logs = root.locator(h.MARK.label).filter({ hasText: h.whole(label) }).locator(h.BLOCK_OF).locator(LOG);
   try {
-    await logs.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await logs.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(world, {
@@ -73,10 +73,10 @@ When(/^(?:I |we )*send "([^"]*)" in the (?:"([^"]*)" )?chat$/, async function (m
   const answered = await pollPage(h.root(this), ({ count }) => {
     // Read through the page: some conversation holds more assistant messages than before.
     return [...document.querySelectorAll('[role="log"]')].some((el) => el.querySelectorAll('[data-testid="bot"]').length > count);
-  }, { count: before }, h.jobBudget(this));
+  }, { count: before }, h.waitBudget(this, 'job'));
   if (!answered) {
     throw h.fail(this, {
-      message: `The chat did not answer "${message}" within ${Math.round(h.jobBudget(this) / 1000)} seconds.`,
+      message: `The chat did not answer "${message}" within ${Math.round(h.waitBudget(this, 'job') / 1000)} seconds.`,
       found: `the last answer: "${(await texts(log, BOT)).slice(-1)[0] || 'none'}"`,
       hint: 'A slow answer needs a longer wait: worldParameters.gradio.jobWait (seconds). Did the app show an error? Then the app should show the message "<text>"',
     });
@@ -99,8 +99,8 @@ Then(/^the (?:"([^"]*)" )?chat should( not)? answer "([^"]*)"$/, async function 
   const last = log.locator(BOT).last();
   let ok = true;
   try {
-    if (not) await log.locator(BOT).last().filter({ hasText: text }).waitFor({ state: 'detached', timeout: h.budget(this) });
-    else await last.filter({ hasText: text }).waitFor({ state: 'visible', timeout: h.jobBudget(this) });
+    if (not) await log.locator(BOT).last().filter({ hasText: text }).waitFor({ state: 'detached', timeout: h.waitBudget(this, 'lookup') });
+    else await last.filter({ hasText: text }).waitFor({ state: 'visible', timeout: h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     ok = false;
@@ -128,7 +128,7 @@ Then(/^the (?:"([^"]*)" )?chat should( not)? show the message "([^"]*)"$/, async
   const { log } = await chat(this, label);
   const message = log.locator(`${USER}, ${BOT}`).filter({ hasText: text });
   try {
-    await message.first().waitFor({ state: not ? 'detached' : 'visible', timeout: not ? h.budget(this) : h.jobBudget(this) });
+    await message.first().waitFor({ state: not ? 'detached' : 'visible', timeout: not ? h.waitBudget(this, 'lookup') : h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     const all = [...(await texts(log, USER)).map((t) => `you: "${t}"`), ...(await texts(log, BOT)).map((t) => `answer: "${t}"`)];
@@ -157,7 +157,7 @@ Then(/^the (?:"([^"]*)" )?chat should( not)? hold (\d+) messages?$/, async funct
   const ok = await pollPage(h.root(this), ({ want: n, negate }) => {
     return [...document.querySelectorAll('[role="log"]')].filter((el) => el.getClientRects().length)
       .some((el) => (el.querySelectorAll('[data-testid="user"], [data-testid="bot"]').length === n) !== negate);
-  }, { want, negate: !!not }, h.jobBudget(this));
+  }, { want, negate: !!not }, h.waitBudget(this, 'job'));
   if (!ok) {
     throw h.fail(this, {
       message: `Expected the chat ${not ? 'not ' : ''}to hold ${want} message${want === 1 ? '' : 's'}.`,
@@ -184,9 +184,9 @@ When(/^(?:I |we )*clear the (?:"([^"]*)" )?chat$/, async function (label) {
   if (!(await clear.count())) {
     throw h.fail(this, { message: 'The chat shows no "Clear" button.', found: `${await log.locator(`${USER}, ${BOT}`).count()} messages`, hint: 'An empty chat shows none: there is nothing to clear.' });
   }
-  await h.act(this, 'clear the chat', label || 'chat', 'Is a message box over it?', (timeout) => clear.first().click({ timeout }));
+  await h.clickLocator(this.page, clear, `Clear of the ${label || 'chat'}`, { world: this, hint: 'Is a message box over it?' });
   try {
-    await log.locator(`${USER}, ${BOT}`).first().waitFor({ state: 'detached', timeout: h.budget(this) });
+    await log.locator(`${USER}, ${BOT}`).first().waitFor({ state: 'detached', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, { message: 'The chat still shows messages after "Clear".', found: `${await log.locator(`${USER}, ${BOT}`).count()} messages` });
@@ -216,9 +216,9 @@ When(/^(?:I |we )*send the chat example "([^"]*)"$/, async function (sample) {
       hint: 'The examples show only while the conversation is empty: When I clear the chat',
     });
   }
-  await h.act(this, 'send the chat example', sample, 'Is it covered?', (timeout) => buttons.first().click({ timeout }));
+  await h.clickLocator(this.page, buttons, sample, { world: this, hint: 'Is it covered?' });
   const answered = await pollPage(h.root(this), ({ count }) => [...document.querySelectorAll('[role="log"]')]
-    .some((el) => el.querySelectorAll('[data-testid="bot"]').length > count), { count: before }, h.jobBudget(this));
+    .some((el) => el.querySelectorAll('[data-testid="bot"]').length > count), { count: before }, h.waitBudget(this, 'job'));
   if (!answered) {
     throw h.fail(this, { message: `The chat did not answer the example "${sample}".`, hint: 'A slow answer needs a longer wait: worldParameters.gradio.jobWait (seconds).' });
   }

@@ -16,7 +16,7 @@ const h = require('./app-helpers');
 async function grid(world, label) {
   const grids = h.root(world).getByRole('grid', { name: label, exact: true });
   try {
-    await grids.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await grids.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     const shown = await h.root(world).getByRole('grid').filter({ visible: true }).evaluateAll((all) => all.map((g) => g.getAttribute('aria-label') || '')).catch(() => []);
@@ -59,7 +59,7 @@ function rowCountProbe({ label, want, negate }) {
 Then(/^the "([^"]*)" table should( not)? have (\d+) rows?$/, async function (label, not, count) {
   const table = await grid(this, label);
   const want = Number(count);
-  if (!(await pollPage(h.root(this), rowCountProbe, { label, want, negate: !!not }, h.jobBudget(this)))) {
+  if (!(await pollPage(h.root(this), rowCountProbe, { label, want, negate: !!not }, h.waitBudget(this, 'job')))) {
     const states = await table.getAttribute('aria-rowcount').catch(() => null);
     throw h.fail(this, {
       message: `Expected the "${label}" table ${not ? 'not ' : ''}to have ${want} row${want === 1 ? '' : 's'}.`,
@@ -84,7 +84,7 @@ Then(/^the "([^"]*)" table should have the columns "([^"]*)"$/, async function (
   const want = list.split(',').map(h.clean).filter(Boolean);
   const headers = table.getByRole('columnheader');
   try {
-    await headers.first().waitFor({ state: 'attached', timeout: h.budget(this) });
+    await headers.first().waitFor({ state: 'attached', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
   }
@@ -112,7 +112,7 @@ Then(/^the "([^"]*)" table should( not)? show a row with "([^"]*)"$/, async func
   const table = await grid(this, label);
   const cell = table.getByRole('gridcell').filter({ hasText: h.whole(text) });
   try {
-    await cell.first().waitFor({ state: not ? 'detached' : 'attached', timeout: h.jobBudget(this) });
+    await cell.first().waitFor({ state: not ? 'detached' : 'attached', timeout: h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     const rows = await table.evaluate(rowsProbe).catch(() => []);
@@ -147,7 +147,7 @@ Then(/^the "([^"]*)" table should show the rows:$/, async function (label, dataT
   const first = want.map((row) => Object.values(row)[0]);
   // Web-first: wait until a cell of each wanted row is drawn, then compare the rows.
   for (const value of first) {
-    await table.getByRole('gridcell').filter({ hasText: h.whole(value) }).first().waitFor({ state: 'attached', timeout: h.jobBudget(this) }).catch((error) => { if (!isTimeout(error)) throw error; });
+    await table.getByRole('gridcell').filter({ hasText: h.whole(value) }).first().waitFor({ state: 'attached', timeout: h.waitBudget(this, 'job') }).catch((error) => { if (!isTimeout(error)) throw error; });
   }
   const rows = await table.evaluate(rowsProbe);
   if (!matches(rows)) {

@@ -55,7 +55,7 @@ When(/^(?:I |we )*upload "([^"]*)" to the "([^"]*)" field$/, async function (fil
   await h.act(this, 'upload a file to', label, 'Does the field take this kind of file?', (timeout) => input.first().setInputFiles(found, { timeout }));
   const name = path.basename(found);
   try {
-    await fileRow(this, host, name).first().waitFor({ state: 'visible', timeout: h.jobBudget(this) });
+    await fileRow(this, host, name).first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, {
@@ -81,7 +81,7 @@ When(/^(?:I |we )*upload "([^"]*)" to the "([^"]*)" field$/, async function (fil
 Then(/^the "([^"]*)" field should( not)? hold the file "([^"]*)"$/, async function (label, not, name) {
   const host = await h.block(this, label, 'file field');
   try {
-    await fileRow(this, host, name).first().waitFor({ state: not ? 'detached' : 'visible', timeout: h.jobBudget(this) });
+    await fileRow(this, host, name).first().waitFor({ state: not ? 'detached' : 'visible', timeout: h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, {
@@ -111,9 +111,9 @@ When(/^(?:I |we )*clear the "([^"]*)" field$/, async function (label) {
       hint: 'A field with no file, or a read-only output, has nothing to clear.',
     });
   }
-  await h.act(this, 'clear the field', label, 'Is it read-only?', (timeout) => clear.first().click({ timeout }));
+  await h.clickLocator(this.page, clear, `Clear of ${label}`, { world: this, hint: 'Is it read-only?' });
   try {
-    await host.locator(h.MARK.fileName).first().waitFor({ state: 'detached', timeout: h.budget(this) });
+    await host.locator(h.MARK.fileName).first().waitFor({ state: 'detached', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, { message: `The "${label}" field still lists files after "Clear".`, found: `it lists ${h.listed(await fileNames(host))}` });
@@ -136,7 +136,7 @@ When(/^(?:I |we )*download the file "([^"]*)" from the "([^"]*)" field$/, async 
   const host = await h.block(this, label, 'file field');
   const row = fileRow(this, host, name);
   try {
-    await row.first().waitFor({ state: 'visible', timeout: h.jobBudget(this) });
+    await row.first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'job') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, {

@@ -19,7 +19,7 @@ async function tab(world, name) {
   const tabs = h.root(world).getByRole('tab');
   const wanted = h.root(world).getByRole('tab', { name, exact: true });
   try {
-    await wanted.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await wanted.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(world, {
@@ -43,9 +43,9 @@ async function tab(world, name) {
  */
 When(/^(?:I |we )*open the "([^"]*)" tab$/, async function (name) {
   const found = await tab(this, name);
-  await h.act(this, 'open the tab', name, 'Is a message box or a dialog over it?', (timeout) => found.click({ timeout }));
+  await h.clickLocator(this.page, found, `the tab ${name}`, { world: this, hint: 'Is a message box or a dialog over it?' });
   try {
-    await h.root(this).getByRole('tab', { name, exact: true, selected: true }).first().waitFor({ state: 'visible', timeout: h.budget(this) });
+    await h.root(this).getByRole('tab', { name, exact: true, selected: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(this, { message: `The "${name}" tab did not open.`, hint: 'Is it turned off (not interactive)?' });
@@ -65,7 +65,7 @@ When(/^(?:I |we )*open the "([^"]*)" tab$/, async function (name) {
 Then(/^the "([^"]*)" tab should( not)? be open$/, async function (name, not) {
   await tab(this, name);
   try {
-    await h.root(this).getByRole('tab', { name, exact: true, selected: !not }).first().waitFor({ state: 'visible', timeout: h.budget(this) });
+    await h.root(this).getByRole('tab', { name, exact: true, selected: !not }).first().waitFor({ state: 'visible', timeout: h.waitBudget(this, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     const open = await h.root(this).getByRole('tab', { selected: true }).filter({ visible: true }).allInnerTexts().catch(() => []);
@@ -81,7 +81,7 @@ Then(/^the "([^"]*)" tab should( not)? be open$/, async function (name, not) {
 async function section(world, label) {
   const buttons = h.root(world).locator('button.label-wrap').filter({ has: h.root(world).locator('span').filter({ hasText: h.whole(label) }) });
   try {
-    await buttons.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await buttons.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     const shown = await h.root(world).locator('button.label-wrap > span:first-child').filter({ visible: true }).allInnerTexts().catch(() => []);
@@ -103,7 +103,7 @@ async function isOpen(content) {
 /** Waits until a section is open or closed; false when the budget runs out. */
 async function sectionState(world, content, open) {
   try {
-    await content.waitFor({ state: open ? 'visible' : 'hidden', timeout: h.budget(world) });
+    await content.waitFor({ state: open ? 'visible' : 'hidden', timeout: h.waitBudget(world, 'lookup') });
     return true;
   } catch (error) {
     if (!isTimeout(error)) throw error;
@@ -125,7 +125,7 @@ When(/^(?:I |we )*(open|close) the "([^"]*)" section$/, async function (how, lab
   const { button, content } = await section(this, label);
   const wanted = how === 'open';
   if ((await isOpen(content)) !== wanted) {
-    await h.act(this, `${how} the section`, label, 'Is a message box over it?', (timeout) => button.click({ timeout }));
+    await h.clickLocator(this.page, button, `the section ${label}`, { world: this, hint: 'Is a message box over it?' });
   }
   if (!(await sectionState(this, content, wanted))) {
     throw h.fail(this, { message: `The "${label}" section did not ${how}.`, hint: 'Is the app busy? When I wait for the app to finish' });
@@ -160,7 +160,7 @@ async function examples(world, label) {
     ? root.locator(h.MARK.label).filter({ hasText: h.whole(label) }).locator(h.BLOCK_OF).filter({ has: root.locator('[data-testid^="dataset-cell-"]') })
     : root.locator('div.block').filter({ has: root.locator('[data-testid^="dataset-cell-"]') }).filter({ visible: true });
   try {
-    await blocks.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.budget(world) });
+    await blocks.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: h.waitBudget(world, 'lookup') });
   } catch (error) {
     if (!isTimeout(error)) throw error;
     throw h.fail(world, {
@@ -199,6 +199,6 @@ When(/^(?:I |we )*use the example "([^"]*)"(?: of "([^"]*)")?$/, async function 
       hint: 'A sample is found by the whole text of one of its cells, such as its first value.',
     });
   }
-  await h.act(this, 'use the example', sample, 'Is the table covered?', (timeout) => row.first().locator('[data-testid^="dataset-cell-"]').filter({ hasText: h.whole(sample) }).first().click({ timeout }));
+  await h.clickLocator(this.page, row.first().locator('[data-testid^="dataset-cell-"]').filter({ hasText: h.whole(sample) }), `the example ${sample}`, { world: this, hint: 'Is the table covered?' });
   await h.settle(this);
 });
