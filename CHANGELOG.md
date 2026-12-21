@@ -11,5 +11,4 @@
   waits, never on a fixed time, with two lengths from configuration (`gradio.wait`, `gradio.jobWait`). A test app of
   our own (plain Python functions, no model and no network call), a DDEV build script (or this machine's Python),
   features, must-fail checks and CI on Node.js 24 and 26.
-- Pack-local `waitBudget(world, kind)` and `clickLocator(page, loc, name, options)`, shaped like webship-js's helpers
-  of the same names, until a webship-js release on npm has them.
+- Built on webship-js 2.0.22: its `waitBudget` (with the pack's `job` kind and settings on top) and `clickLocator`.

@@ -253,16 +253,16 @@ In `worldParameters.gradio` of `cucumber.js` (seconds); the environment wins:
 
 | Setting | Environment | Default | What it is for |
 | --- | --- | --- | --- |
-| `wait` | `WEBSHIP_GRADIO_WAIT` | `minWaitTime.page`, else 10 | One lookup: a field, a tab, a row, a message |
-| `jobWait` | `WEBSHIP_GRADIO_JOB_WAIT` | 30 | An event of the app to finish, its time in the queue included |
+| `wait` | `WEBSHIP_GRADIO_WAIT` | webship-js's length of the kind (lookup 5, step 10) | One lookup: a field, a tab, a row, a message |
+| `jobWait` | `WEBSHIP_GRADIO_JOB_WAIT` | webship-js's `page` length, 30 | An event of the app to finish, its time in the queue included |
 
 Keep both under webship-js's step timeout (45 s), so the plain failure reaches the tester. A function that takes
 longer (a real model) gets its own run of steps: start it, check its progress, then wait for its output to finish.
 
-The pack's own helpers (`tests/step-definitions/app-helpers.js`, the package's `main`) include `waitBudget(world,
-kind)` and `clickLocator(page, loc, name, options)`, shaped like the webship-js helpers of the same names (2.0.x after
-2.0.21). Its kinds are `lookup`, `step` and `page` (the `wait` above) and `job` (the `jobWait` above). Once a
-webship-js release has them on npm, the pack moves to them.
+The pack's waits and clicks use webship-js's helpers (2.0.22 or later): its `waitBudget(world, kind)` adds the kind
+`job` and the two settings above, which win when set; otherwise the lengths are webship-js's own (`WEBSHIP_WAIT_LOOKUP`,
+`_STEP`, `_PAGE`, or `worldParameters.timeouts`, and the `page` length for `job`). Clicks go through webship-js's
+`clickLocator`.
 
 An app shown inside a frame (a hosted demo page) is tested by switching into the frame first with webship-js's
 `When I switch to the iframe "…"`: the pack's steps act in the frame the World is in.

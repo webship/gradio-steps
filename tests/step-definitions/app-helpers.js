@@ -25,15 +25,11 @@
 // An app is often shown inside a frame (a hosted demo page): when the World is
 // switched into a frame (webship-js's iframe steps), the steps act inside it.
 
-const { failure, humanize, isTimeout, pollPage, oneVisible, resolveAssetFile } = require('webship-js/tests/step-definitions/webship');
+const webship = require('webship-js/tests/step-definitions/webship');
+
+const { failure, humanize, isTimeout, pollPage, oneVisible, resolveAssetFile } = webship;
 const fs = require('fs');
 const path = require('path');
-
-/** The wait of one lookup when nothing is configured: 10 seconds. */
-const DEFAULT_WAIT = 10000;
-
-/** The wait for an event of the app to finish when nothing is configured: 30 seconds, below webship-js's 45 s step timeout. */
-const DEFAULT_JOB_WAIT = 30000;
 
 /** The marks the framework itself puts in the page (its own test ids), named once. */
 const MARK = {
@@ -57,57 +53,30 @@ function seconds(world, env, key) {
 }
 
 /**
- * The budget of one lookup (a field, a tab, a row, a message): WEBSHIP_GRADIO_WAIT
- * (seconds), then worldParameters.gradio.wait (seconds), then minWaitTime.page
- * (milliseconds), then 10 seconds.
+ * The length of a wait, on top of webship-js's `waitBudget(world, kind)`. The
+ * pack adds the kind 'job' and its own two settings, which win when they are
+ * set:
+ *   - 'lookup', 'step', 'page' (one lookup, or what a step waits to see):
+ *     WEBSHIP_GRADIO_WAIT, then worldParameters.gradio.wait (seconds), then
+ *     webship-js's length of that kind (WEBSHIP_WAIT_<KIND>, timeouts.<kind>);
+ *   - 'job' (an event of the app to finish, its time in the queue included):
+ *     WEBSHIP_GRADIO_JOB_WAIT, then worldParameters.gradio.jobWait (seconds),
+ *     then webship-js's 'page' length.
+ * An unknown kind fails with webship-js's list of kinds.
  */
-function budget(world) {
-  const own = seconds(world, 'WEBSHIP_GRADIO_WAIT', 'wait');
-  if (own) return own;
-  const page = Number(world && world.minWaitTime && world.minWaitTime.page);
-  return page > 0 ? page : DEFAULT_WAIT;
-}
-
-/**
- * The budget of an event of the app (a function that runs on the server, its
- * time in the queue included): WEBSHIP_GRADIO_JOB_WAIT (seconds), then
- * worldParameters.gradio.jobWait (seconds), then 30 seconds. Keep it under
- * webship-js's step timeout (45 s) so the plain failure reaches the tester.
- */
-function jobBudget(world) {
-  return seconds(world, 'WEBSHIP_GRADIO_JOB_WAIT', 'jobWait') || DEFAULT_JOB_WAIT;
-}
-
-/**
- * The configured length of a wait, shaped like webship-js's `waitBudget(world,
- * kind)` (2.0.x after 2.0.21; not on npm yet). Until a release has it, the
- * pack keeps its own two lengths:
- *   - 'lookup', 'step', 'page': one lookup or what a step waits to see
- *     (budget above: WEBSHIP_GRADIO_WAIT, gradio.wait, minWaitTime.page, 10 s);
- *   - 'job': an event of the app to finish, its time in the queue included
- *     (jobBudget above: WEBSHIP_GRADIO_JOB_WAIT, gradio.jobWait, 30 s).
- * An unknown kind fails with the kinds there are.
- */
-const KINDS = { lookup: budget, step: budget, page: budget, job: jobBudget };
 function waitBudget(world, kind = 'step') {
-  const of = KINDS[kind];
-  if (!of) throw new Error(`waitBudget: no kind "${kind}"; the kinds are ${Object.keys(KINDS).join(', ')}.`);
-  return of(world);
+  if (kind === 'job') return seconds(world, 'WEBSHIP_GRADIO_JOB_WAIT', 'jobWait') || webship.waitBudget(world, 'page');
+  return seconds(world, 'WEBSHIP_GRADIO_WAIT', 'wait') || webship.waitBudget(world, kind);
 }
 
 /**
- * Click a located element the way a person does, shaped like webship-js's
- * `clickLocator(page, loc, name, options)` (2.0.x after 2.0.21; not on npm
- * yet): a Playwright click (visible, stable, enabled, not covered) within the
- * lookup length, and when it cannot happen, a failure that says why, with the
- * page and the hint. No in-page click, no synthetic event.
+ * Click a located element with webship-js's `clickLocator` (one visible match,
+ * a Playwright click, a failure that says why not), within the pack's lookup
+ * length.
  */
-async function clickLocator(page, loc, name, { world, timeout, button, modifiers, hint } = {}) {
-  try {
-    await loc.first().click({ timeout: timeout || waitBudget(world, 'lookup'), button, modifiers });
-  } catch (error) {
-    throw failure(page, `Could not click "${name}".`, { found: humanize(error), hint });
-  }
+async function clickLocator(page, loc, name, options = {}) {
+  const { world } = options;
+  await webship.clickLocator(page, loc, name, { ...options, timeout: options.timeout || waitBudget(world, 'lookup') });
 }
 
 /** Where the steps act: the frame the World switched into, else the page. */
@@ -319,12 +288,8 @@ function downloadDir() {
 }
 
 module.exports = {
-  DEFAULT_WAIT,
-  DEFAULT_JOB_WAIT,
   MARK,
   BLOCK_OF,
-  budget,
-  jobBudget,
   waitBudget,
   clickLocator,
   root,
