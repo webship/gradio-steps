@@ -77,9 +77,9 @@ module.exports = {
       // The test app has no accounts: nobody signs in.
       users: {},
       // The settings of this pack (seconds; WEBSHIP_GRADIO_WAIT and WEBSHIP_GRADIO_JOB_WAIT win):
-      //   wait     one lookup: a field, a tab, a row, a message (default: minWaitTime.page, else 10);
-      //   jobWait  an event of the app to finish, its time in the queue included (default 30). Keep both under
-      //            webship-js's step timeout (45 s).
+      //   wait     one lookup: a field, a tab, a row, a message (default: webship-js's lookup length, 5);
+      //   jobWait  an event of the app to finish, its time in the queue included (default: webship-js's page
+      //            length, 30). Keep both under webship-js's step timeout (45 s).
       gradio: {
         wait: 10,
         jobWait: 30,
