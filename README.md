@@ -134,6 +134,7 @@ repository's own [`cucumber.js`](cucumber.js) is a whole example.
 uploads a file reads it from your `tests/assets/` first, then from the pack's own (`notes.txt` ships with it):
 
 ```gherkin
+@report
 Feature: The report
   Scenario: The progress shows, then the result
     Given I open the app
